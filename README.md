@@ -113,14 +113,30 @@ The following metric fields would be populated by Cursor APIs in production. The
 | `cursorSpendUsd` | `POST /teams/spend` (`teamMemberSpend[].spendCents` for current cycle) and `POST /teams/filtered-usage-events` (`usageEvents[].chargedCents`) for per-week granularity. [Docs](https://cursor.com/docs/account/teams/admin-api#get-spending-data). | ✅ Direct |
 | `agentRuns` | `POST /teams/daily-usage-data` — sum `data[].agentRequests` (+ `composerRequests` for total AI events). [Docs](https://cursor.com/docs/account/teams/admin-api#get-daily-usage-data). | ✅ Direct |
 | `premiumModelUsagePct` | `GET /analytics/by-user/models` returns per-model `messages`; **premium share is computed client-side** by classifying models. [Docs](https://cursor.com/docs/account/teams/analytics-api#model-usage-by-user). | ⚠️ Derived (no direct field) |
-| `avgContextUsagePct` | **No public Cursor API field as of 2026-05-20.** Closest proxy is `usageEvents[].tokenUsage.inputTokens` from `/teams/filtered-usage-events`, ratio'd against a per-model context window. [Docs](https://cursor.com/docs/account/teams/admin-api#get-usage-events-data). | ❌ Integration gap — flagged on Data Sources page |
 | `aiAssistedCommittedLines` | `GET /analytics/ai-code/commits` — sum `items[].tabLinesAdded + composerLinesAdded` per user/week, join to PRs via `commitHash`. [Docs](https://cursor.com/docs/account/teams/ai-code-tracking-api#get-ai-commit-metrics-json-paginated). | ✅ Direct · Enterprise + Alpha |
-| `bugbotHighFindings` / `bugbotMediumFindings` / `bugbotLowFindings` | `GET /analytics/team/bugbot` — per-PR `data[].issues.by_severity.{high,medium,low}`. [Docs](https://cursor.com/docs/account/teams/analytics-api#bugbot-analytics). | ✅ Direct (requires Bugbot enabled) |
-| `bugbotCriticalFindings` | Bugbot Analytics exposes **high / medium / low only — no `critical` tier**. In production this would either merge into `high` or be sourced from a separate code-quality scanner (Sonar / Snyk). | ⚠️ Not in API |
+| `bugbotHighFindings` / `bugbotMediumFindings` / `bugbotLowFindings` | `GET /analytics/team/bugbot` — per-PR `data[].issues.by_severity.{high,medium,low}`. [Docs](https://cursor.com/docs/account/teams/analytics-api#bugbot-analytics). | ✅ Direct (requires Bugbot enabled — no `critical` tier in the public API) |
 
 All endpoints above use Basic Authentication with an Admin-scoped API key (`crsr_…`, `admin:*` scope) and are Enterprise-only. Rate limits: most Admin API endpoints 20 req/min; most Analytics API endpoints 100 req/min. Daily-usage and filtered-usage-events data is aggregated hourly server-side — poll at most once per hour.
 
+**Removed in 2026-05-20 audit:** the earlier `avgContextUsagePct` field was dropped from the data model because no public Cursor API exposes context-window utilization as a percent, and `bugbotCriticalFindings` was dropped because Cursor's Bugbot Analytics API exposes severity buckets `high`, `medium`, and `low` only.
+
 See the verbatim mapping in `lib/sourceMap.ts` and the **API endpoint** column on the Data Sources page (`/data-sources`).
+
+---
+
+## 6b. Customer SDLC-sourced fields — Azure DevOps endpoints
+
+The customer-SDLC side of the dashboard reads from Azure DevOps REST APIs (verified against the [Azure DevOps Services REST API 7.2 docs](https://learn.microsoft.com/en-us/rest/api/azure/devops) on 2026-05-20). All endpoints are scoped under `https://dev.azure.com/{organization}/{project}/_apis/...` and authenticated with a PAT or OAuth app.
+
+| Prototype field | Verified endpoint |
+| --- | --- |
+| `prStatus` (merged / open / closed / draft) | [`GET /git/pullrequests`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-requests/get-pull-requests-by-project) and [`GET /git/repositories/{repo}/pullrequests/{prId}`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-requests/get-pull-request) — read `status`, `mergeStatus`, `closedDate`. |
+| `reviewerCommentCount` | [`GET /git/repositories/{repo}/pullRequests/{prId}/threads`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-threads/list) — count comments in non-system threads. Reviewers via [`/reviewers`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-reviewers/list). |
+| `commitShas` / branch / repo | [`GET /git/repositories/{repo}/pullRequests/{prId}/commits`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-commits/get-pull-request-commits), [`GET /git/repositories/{repo}/refs?filter=heads`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/refs/list), [`GET /git/repositories`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/repositories/list). |
+| Work item / ticket linkage | [`GET /git/repositories/{repo}/pullRequests/{prId}/workitems`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-work-items/list) + [`GET /wit/workitems/{id}?$expand=relations`](https://learn.microsoft.com/en-us/rest/api/azure/devops/wit/work-items/get-work-item). |
+| `ciStatus` | [`GET /build/builds`](https://learn.microsoft.com/en-us/rest/api/azure/devops/build/builds/list) or [`GET /pipelines/{id}/runs`](https://learn.microsoft.com/en-us/rest/api/azure/devops/pipelines/runs/list); branch-policy status checks via [`GET /git/repositories/{repo}/pullRequests/{prId}/statuses`](https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-request-statuses/list). |
+| `deploymentStatus` | [`GET /release/releases`](https://learn.microsoft.com/en-us/rest/api/azure/devops/release/releases/list) + [`GET /release/deployments`](https://learn.microsoft.com/en-us/rest/api/azure/devops/release/deployments/list); filter by `releaseEnvironment.name` for production. |
+| Security scan status | Owned by the customer's scanner (JFrog / Snyk / SonarQube / Checkmarx / Veracode) — vendor-specific endpoints; no canonical ADO path. |
 
 ---
 
@@ -187,8 +203,7 @@ Quality Score is a **configurable executive signal** — not absolute ground tru
 
 ```
 base                                     100
-- 20 × critical Bugbot findings
-- 10 × high Bugbot findings
+- 12 × high Bugbot findings              // public Bugbot API has no `critical` tier
 -  3 × medium Bugbot findings
 -  1 × low Bugbot findings
 - 25 × CI failure rate
@@ -216,8 +231,8 @@ Other derived metrics:
 
 Implemented in `lib/classify.ts`. Each developer is classified once at the window scope (8 weeks of summed spend / merged PRs / agent runs and windowed averages for rate fields). Order of evaluation matters — the most specific signals win:
 
-1. **Expensive churn** — spend ≥ $1,500 AND (avg quality < 50 OR PRs merged < 13) AND (avg CI failure rate > 0.30 OR high + critical Bugbot ≥ 50). *Action: temporary premium model cap, plan mode, automated review.*
-2. **Investigate** — any of context bloat (avg context ≥ 0.65 with PRs merged < 20), AI volume not surviving (AI lines ≥ 6,000 with avg survival < 0.45), or repeated security failures (≥ 8). *Action: review workflow, repo scope, rules, scanner feedback.*
+1. **Expensive churn** — spend ≥ $1,500 AND (avg quality < 50 OR PRs merged < 13) AND (avg CI failure rate > 0.30 OR high-severity Bugbot findings ≥ 40). *Action: temporary premium model cap, plan mode, automated review.*
+2. **Investigate** — AI volume not surviving (AI lines ≥ 6,000 with avg survival < 0.45) OR repeated security failures (≥ 8). *Action: review workflow, repo scope, rules, scanner feedback.*
 3. **AI power user producing value** — spend ≥ $1,500 AND merged ≥ 20 AND avg quality ≥ 75 AND prod deploys ≥ 5. *Action: keep enabled, scale workflow as team best practice.*
 4. **Efficient productive user** — spend < $1,500 AND avg quality ≥ 75 AND merged ≥ 15. *Action: keep enabled, share best practices.*
 5. **Low adoption / monitor** — spend < $800 AND agent runs < 300 AND merged < 13. *Action: onboarding + enablement.*

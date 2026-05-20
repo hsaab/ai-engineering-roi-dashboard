@@ -14,6 +14,7 @@ import {
 import type {
   DeveloperWeeklyMetric,
   PullRequestMetric,
+  SourceRef,
 } from "@/lib/data/types";
 
 interface RawDataClientProps {
@@ -55,7 +56,6 @@ export function RawDataClient({
   const developerBreakdown = useMemo(() => {
     if (!selectedDev) return null;
     return calculateQualityScore({
-      bugbotCriticalFindings: selectedDev.bugbotCriticalFindings,
       bugbotHighFindings: selectedDev.bugbotHighFindings,
       bugbotMediumFindings: selectedDev.bugbotMediumFindings,
       bugbotLowFindings: selectedDev.bugbotLowFindings,
@@ -71,7 +71,6 @@ export function RawDataClient({
   const prBreakdown = useMemo(() => {
     if (!selectedPr) return null;
     return calculateQualityScore({
-      bugbotCriticalFindings: selectedPr.bugbotCriticalFindings,
       bugbotHighFindings: selectedPr.bugbotHighFindings,
       bugbotMediumFindings: selectedPr.bugbotMediumFindings,
       bugbotLowFindings: selectedPr.bugbotLowFindings,
@@ -109,8 +108,7 @@ export function RawDataClient({
               <WorkedExample
                 rows={[
                   { label: "Base score", value: developerBreakdown.base },
-                  { label: "Critical findings penalty", value: -developerBreakdown.criticalPenalty, comment: `${selectedDev.bugbotCriticalFindings} × 20` },
-                  { label: "High findings penalty", value: -developerBreakdown.highPenalty, comment: `${selectedDev.bugbotHighFindings} × 10` },
+                  { label: "High findings penalty", value: -developerBreakdown.highPenalty, comment: `${selectedDev.bugbotHighFindings} × 12` },
                   { label: "Medium findings penalty", value: -developerBreakdown.mediumPenalty, comment: `${selectedDev.bugbotMediumFindings} × 3` },
                   { label: "Low findings penalty", value: -developerBreakdown.lowPenalty, comment: `${selectedDev.bugbotLowFindings} × 1` },
                   { label: "CI failure penalty", value: -developerBreakdown.ciFailurePenalty, comment: `${formatPercent(selectedDev.ciFailureRate, 1)} × 25` },
@@ -147,8 +145,7 @@ export function RawDataClient({
               <WorkedExample
                 rows={[
                   { label: "Base score", value: prBreakdown.base },
-                  { label: "Critical findings penalty", value: -prBreakdown.criticalPenalty, comment: `${selectedPr.bugbotCriticalFindings} × 20` },
-                  { label: "High findings penalty", value: -prBreakdown.highPenalty, comment: `${selectedPr.bugbotHighFindings} × 10` },
+                  { label: "High findings penalty", value: -prBreakdown.highPenalty, comment: `${selectedPr.bugbotHighFindings} × 12` },
                   { label: "Medium findings penalty", value: -prBreakdown.mediumPenalty, comment: `${selectedPr.bugbotMediumFindings} × 3` },
                   { label: "Low findings penalty", value: -prBreakdown.lowPenalty, comment: `${selectedPr.bugbotLowFindings} × 1` },
                   { label: "CI failure penalty", value: -prBreakdown.ciFailurePenalty, comment: `CI ${selectedPr.ciStatus}` },
@@ -243,6 +240,51 @@ function formatSigned(value: number): string {
 
 /* -- column builders -------------------------------------------------- */
 
+/**
+ * Render the lineage chips for a row by group-by source system. Each chip
+ * links to the public API endpoint documented in `lib/sourceMap.ts` /
+ * `lib/data/mock/sourceRefs.ts` so reviewers can jump from any raw row
+ * to the exact API definition.
+ */
+function renderSourceRefChips(refs: SourceRef[]): React.ReactNode {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {refs.map((ref) => {
+        const label = `${ref.sourceSystem} · ${ref.sourceField.split(" (")[0]}`;
+        if (ref.apiDocsUrl) {
+          return (
+            <a
+              key={`${ref.sourceSystem}-${ref.sourceField}`}
+              href={ref.apiDocsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-md border border-border bg-white px-1.5 py-0.5 text-[10px] text-foreground hover:border-sky-400 hover:bg-sky-50 hover:text-sky-900"
+              title={ref.sourceField}
+            >
+              {label}
+            </a>
+          );
+        }
+        return (
+          <span
+            key={`${ref.sourceSystem}-${ref.sourceField}`}
+            className="rounded-md border border-dashed border-border bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-600"
+            title={ref.sourceField}
+          >
+            {label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function sourceRefsCsv(refs: SourceRef[]): string {
+  return refs
+    .map((r) => `${r.sourceSystem}:${r.sourceField}${r.apiDocsUrl ? ` (${r.apiDocsUrl})` : ""}`)
+    .join(" | ");
+}
+
 function buildDeveloperWeeklyColumns(): RawColumn<DeveloperWeeklyMetric>[] {
   return [
     { key: "weekStart", label: "Week start", render: (r) => r.weekStart },
@@ -251,14 +293,12 @@ function buildDeveloperWeeklyColumns(): RawColumn<DeveloperWeeklyMetric>[] {
     { key: "cursorSpendUsd", label: "Spend (USD)", align: "right", render: (r) => formatUsd(r.cursorSpendUsd), csv: (r) => r.cursorSpendUsd.toFixed(2) },
     { key: "agentRuns", label: "Agent runs", align: "right", render: (r) => formatNumber(r.agentRuns) },
     { key: "premiumModelUsagePct", label: "Premium %", align: "right", render: (r) => formatPercent(r.premiumModelUsagePct, 0), csv: (r) => r.premiumModelUsagePct.toFixed(3) },
-    { key: "avgContextUsagePct", label: "Context %", align: "right", render: (r) => formatPercent(r.avgContextUsagePct, 0), csv: (r) => r.avgContextUsagePct.toFixed(3) },
     { key: "prsOpened", label: "PRs opened", align: "right", render: (r) => `${r.prsOpened}` },
     { key: "prsMerged", label: "PRs merged", align: "right", render: (r) => `${r.prsMerged}` },
     { key: "mergeRate", label: "Merge rate", align: "right", render: (r) => formatPercent(r.mergeRate, 1), csv: (r) => r.mergeRate.toFixed(3) },
     { key: "aiAssistedCommittedLines", label: "AI lines", align: "right", render: (r) => formatNumber(r.aiAssistedCommittedLines) },
     { key: "totalCommittedLines", label: "Total lines", align: "right", render: (r) => formatNumber(r.totalCommittedLines) },
     { key: "aiCodeSurvivalRate", label: "AI survival", align: "right", render: (r) => formatPercent(r.aiCodeSurvivalRate, 1), csv: (r) => r.aiCodeSurvivalRate.toFixed(3) },
-    { key: "bugbotCriticalFindings", label: "Crit", align: "right", render: (r) => `${r.bugbotCriticalFindings}` },
     { key: "bugbotHighFindings", label: "High", align: "right", render: (r) => `${r.bugbotHighFindings}` },
     { key: "bugbotMediumFindings", label: "Med", align: "right", render: (r) => `${r.bugbotMediumFindings}` },
     { key: "bugbotLowFindings", label: "Low", align: "right", render: (r) => `${r.bugbotLowFindings}` },
@@ -272,16 +312,12 @@ function buildDeveloperWeeklyColumns(): RawColumn<DeveloperWeeklyMetric>[] {
     { key: "spendPerMergedPr", label: "Spend / merged", align: "right", render: (r) => formatUsdPrecise(r.spendPerMergedPr), csv: (r) => r.spendPerMergedPr.toFixed(2) },
     { key: "roiBucket", label: "ROI bucket", render: (r) => r.roiBucket },
     { key: "recommendedAction", label: "Recommendation", render: (r) => r.recommendedAction },
-    // Source columns — each is fixed text for the mock provider.
-    { key: "cursorSpendUsdSource", label: "Spend source", render: () => "Cursor Admin API (mock)" },
-    { key: "agentRunsSource", label: "Agent runs source", render: () => "Cursor Analytics API (mock)" },
-    { key: "premiumModelUsageSource", label: "Premium model source", render: () => "Cursor Analytics API (mock)" },
-    { key: "contextUsageSource", label: "Context source", render: () => "Cursor usage signals (mock)" },
-    { key: "aiCommittedLinesSource", label: "AI lines source", render: () => "Cursor AI Code Tracking API (mock)" },
-    { key: "prMetricsSource", label: "PR metrics source", render: () => "Azure DevOps Repos (mock)" },
-    { key: "ciMetricsSource", label: "CI source", render: () => "Azure Pipelines / customer CI (mock)" },
-    { key: "securityMetricsSource", label: "Security source", render: () => "Customer security scanner (mock)" },
-    { key: "deploymentMetricsSource", label: "Deployment source", render: () => "Release tooling (mock)" },
+    {
+      key: "sources",
+      label: "Source endpoints (click to open docs)",
+      render: (r) => renderSourceRefChips(r.sourceRefs),
+      csv: (r) => sourceRefsCsv(r.sourceRefs),
+    },
   ];
 }
 
@@ -300,7 +336,6 @@ function buildPrColumns(): RawColumn<PullRequestMetric>[] {
     { key: "aiAssistedLines", label: "AI lines", align: "right", render: (r) => formatNumber(r.aiAssistedLines) },
     { key: "totalChangedLines", label: "Total lines", align: "right", render: (r) => formatNumber(r.totalChangedLines) },
     { key: "aiSharePct", label: "AI share", align: "right", render: (r) => formatPercent(r.aiSharePct, 1), csv: (r) => r.aiSharePct.toFixed(3) },
-    { key: "bugbotCriticalFindings", label: "Crit", align: "right", render: (r) => `${r.bugbotCriticalFindings}` },
     { key: "bugbotHighFindings", label: "High", align: "right", render: (r) => `${r.bugbotHighFindings}` },
     { key: "bugbotMediumFindings", label: "Med", align: "right", render: (r) => `${r.bugbotMediumFindings}` },
     { key: "bugbotLowFindings", label: "Low", align: "right", render: (r) => `${r.bugbotLowFindings}` },
@@ -310,8 +345,12 @@ function buildPrColumns(): RawColumn<PullRequestMetric>[] {
     { key: "reviewerComments", label: "Comments", align: "right", render: (r) => `${r.reviewerComments}` },
     { key: "reworkRequired", label: "Rework", render: (r) => (r.reworkRequired ? "yes" : "no") },
     { key: "qualityScore", label: "Quality", align: "right", render: (r) => `${r.qualityScore}` },
-    { key: "sourceSystem", label: "Source systems", render: (r) => r.sourceRefs.map((s) => s.sourceSystem).join(" | ") },
-    { key: "sourceRefs", label: "Source refs", render: (r) => r.sourceRefs.map((s) => `${s.sourceSystem}:${s.sourceField}`).join(" | ") },
+    {
+      key: "sources",
+      label: "Source endpoints (click to open docs)",
+      render: (r) => renderSourceRefChips(r.sourceRefs),
+      csv: (r) => sourceRefsCsv(r.sourceRefs),
+    },
   ];
 }
 

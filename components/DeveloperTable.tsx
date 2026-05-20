@@ -25,7 +25,6 @@ type SortKey =
   | "totalSpendUsd"
   | "agentRuns"
   | "premiumModelUsagePct"
-  | "avgContextUsagePct"
   | "prsOpened"
   | "prsMerged"
   | "mergeRate"
@@ -52,7 +51,6 @@ const COLUMNS: Column[] = [
   { key: "totalSpendUsd", label: "Total spend", align: "right" },
   { key: "agentRuns", label: "Agent runs", align: "right" },
   { key: "premiumModelUsagePct", label: "Premium %", align: "right" },
-  { key: "avgContextUsagePct", label: "Context %", align: "right" },
   { key: "prsOpened", label: "PRs opened", align: "right" },
   { key: "prsMerged", label: "PRs merged", align: "right" },
   { key: "mergeRate", label: "Merge rate", align: "right" },
@@ -133,7 +131,6 @@ export function DeveloperTable({
           {sorted.map((row) => {
             const isSelected = selectedDeveloperId === row.developerId;
             const bugbotTotal =
-              row.bugbotCriticalFindings +
               row.bugbotHighFindings +
               row.bugbotMediumFindings +
               row.bugbotLowFindings;
@@ -158,9 +155,6 @@ export function DeveloperTable({
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {formatPercent(row.premiumModelUsagePct, 0)}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right">
-                  {formatPercent(row.avgContextUsagePct, 0)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">{row.prsOpened}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">{row.prsMerged}</td>
@@ -214,10 +208,7 @@ function sortDevelopers(
 function getSortValue(d: DeveloperSummary, key: SortKey): string | number {
   if (key === "bugbotFindingsTotal") {
     return (
-      d.bugbotCriticalFindings +
-      d.bugbotHighFindings +
-      d.bugbotMediumFindings +
-      d.bugbotLowFindings
+      d.bugbotHighFindings + d.bugbotMediumFindings + d.bugbotLowFindings
     );
   }
   const value = d[key as keyof DeveloperSummary];

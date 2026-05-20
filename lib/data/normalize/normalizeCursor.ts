@@ -5,20 +5,21 @@ import type { DeveloperWeeklyMetric } from "@/lib/data/types";
  * -----------------------------------------------------------------------
  * Raw inputs (when implemented):
  *   - rawCursorUsage: per-user-per-period rows from the Cursor Admin /
- *     Analytics APIs covering spend, agent runs, model usage, context
- *     usage, and Bugbot findings if enabled.
+ *     Analytics APIs covering spend, agent runs, model usage, and
+ *     Bugbot findings if enabled.
  *   - rawAiCodeTracking: commit-level AI-attribution rows from the
  *     Cursor AI Code Tracking API.
  *
  * Normalized fields populated:
  *   - cursorSpendUsd
  *   - agentRuns
- *   - premiumModelUsagePct
- *   - avgContextUsagePct
- *   - aiAssistedCommittedLines
+ *   - premiumModelUsagePct  (derived — classify models from
+ *     /analytics/by-user/models)
+ *   - aiAssistedCommittedLines (sum of tabLinesAdded + composerLinesAdded
+ *     from /analytics/ai-code/commits)
  *   - totalCommittedLines (when commit metadata includes total lines)
- *   - bugbotCriticalFindings / bugbotHighFindings / bugbotMediumFindings
- *     / bugbotLowFindings (when Bugbot is enabled)
+ *   - bugbotHighFindings / bugbotMediumFindings / bugbotLowFindings
+ *     (Bugbot Analytics exposes high/medium/low only — no critical tier)
  *
  * Join keys required to merge with DevOps data:
  *   - developer email (cursor user -> Azure DevOps identity descriptor)
@@ -29,8 +30,6 @@ import type { DeveloperWeeklyMetric } from "@/lib/data/types";
  *   - Cursor's per-user identity is the email used in the Cursor account.
  *     This may differ from the customer's Git commit author email, so an
  *     identity map (see `mockIdentityMap`) is required at runtime.
- *   - Context-usage metrics may not be available on every plan and may
- *     have different granularity than spend / agent-run metrics.
  *   - AI-attribution is line-level; PR-level aggregation requires
  *     summing across commits then joining via the SCM.
  */

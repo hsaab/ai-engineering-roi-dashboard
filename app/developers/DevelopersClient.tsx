@@ -31,7 +31,7 @@ const NARRATIVE_OVERRIDES: Record<string, string> = {
   "dev-avery-stone":
     "High AI spend is translating into merged, low-defect production output. Recommend keeping enabled and using this workflow as a team best-practice example.",
   "dev-jordan-vale":
-    "High context usage with lower-than-expected output suggests context bloat or overly broad repo/prompt scope. Recommend reviewing rules, skills, context loading, and prompt workflow.",
+    "High AI-assisted line output that is not landing in merged code: AI Code Survival Rate is sitting in the low 40s while AI lines committed per week are well above peer average. Recommend reviewing prompt workflow, repo / scope patterns, and rules — large speculative refactors are being closed instead of merged.",
 };
 
 const ROI_BUCKETS: RoiBucket[] = [
@@ -45,8 +45,8 @@ const ROI_BUCKETS: RoiBucket[] = [
 
 /**
  * Interactive controls for the Developer ROI table: search, team filter,
- * ROI bucket filter, and quick toggles for high-spend / at-risk / high
- * context. Selected developer is rendered as a detail panel below.
+ * ROI bucket filter, and quick toggles for high-spend / at-risk / low AI
+ * survival. Selected developer is rendered as a detail panel below.
  */
 export function DevelopersClient({
   developers,
@@ -63,7 +63,7 @@ export function DevelopersClient({
   const [bucketFilter, setBucketFilter] = useState<string>("all");
   const [highSpendOnly, setHighSpendOnly] = useState(false);
   const [atRiskOnly, setAtRiskOnly] = useState(false);
-  const [highContextOnly, setHighContextOnly] = useState(false);
+  const [lowAiSurvivalOnly, setLowAiSurvivalOnly] = useState(false);
   const [selectedDeveloperId, setSelectedDeveloperId] = useState<string | null>(
     "dev-blake-rivera",
   );
@@ -84,7 +84,15 @@ export function DevelopersClient({
       ) {
         return false;
       }
-      if (highContextOnly && dev.avgContextUsagePct < 0.65) return false;
+      // Low-AI-survival quick filter: significant AI line output that isn't
+      // landing in merged code (mirrors the classifier's `aiVolumeNotSurviving`
+      // Investigate signal).
+      if (
+        lowAiSurvivalOnly &&
+        !(dev.aiAssistedCommittedLines >= 4000 && dev.aiCodeSurvivalRate < 0.5)
+      ) {
+        return false;
+      }
       return true;
     });
   }, [
@@ -94,7 +102,7 @@ export function DevelopersClient({
     bucketFilter,
     highSpendOnly,
     atRiskOnly,
-    highContextOnly,
+    lowAiSurvivalOnly,
   ]);
 
   const handleReset = () => {
@@ -103,7 +111,7 @@ export function DevelopersClient({
     setBucketFilter("all");
     setHighSpendOnly(false);
     setAtRiskOnly(false);
-    setHighContextOnly(false);
+    setLowAiSurvivalOnly(false);
   };
 
   return (
@@ -173,9 +181,9 @@ export function DevelopersClient({
                   onClick={() => setAtRiskOnly((v) => !v)}
                 />
                 <ToggleButton
-                  active={highContextOnly}
-                  label="High context"
-                  onClick={() => setHighContextOnly((v) => !v)}
+                  active={lowAiSurvivalOnly}
+                  label="Low AI survival"
+                  onClick={() => setLowAiSurvivalOnly((v) => !v)}
                 />
               </div>
             </div>

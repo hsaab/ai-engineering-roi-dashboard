@@ -57,7 +57,6 @@ interface DeveloperSnapshot {
   spendPerMergedPr: number;
   agentRuns: number;
   premiumModelUsagePct: number;
-  avgContextUsagePct: number;
   prsOpened: number;
   prsMerged: number;
   mergeRatePct: number;
@@ -65,7 +64,6 @@ interface DeveloperSnapshot {
   aiCodeSurvivalRatePct: number;
   qualityScore: number;
   ciFailureRatePct: number;
-  bugbotCritical: number;
   bugbotHigh: number;
   bugbotMedium: number;
   bugbotLow: number;
@@ -106,7 +104,6 @@ interface PullRequestSnapshot {
   aiAssistedLines: number;
   totalChangedLines: number;
   aiSharePct: number;
-  bugbotCritical: number;
   bugbotHigh: number;
   bugbotMedium: number;
   bugbotLow: number;
@@ -192,7 +189,6 @@ export function buildChatContext(data: DashboardData): ChatDashboardContext {
     aiAssistedLines: pr.aiAssistedLines,
     totalChangedLines: pr.totalChangedLines,
     aiSharePct: round1(pr.aiSharePct * 100),
-    bugbotCritical: pr.bugbotCriticalFindings,
     bugbotHigh: pr.bugbotHighFindings,
     bugbotMedium: pr.bugbotMediumFindings,
     bugbotLow: pr.bugbotLowFindings,
@@ -278,7 +274,6 @@ function aggregateDevelopers(data: DashboardData): DeveloperSnapshot[] {
       spendPerMergedPr: round2(summary.spendPerMergedPr),
       agentRuns: summary.agentRuns,
       premiumModelUsagePct: round1(summary.premiumModelUsagePct * 100),
-      avgContextUsagePct: round1(summary.avgContextUsagePct * 100),
       prsOpened: summary.prsOpened,
       prsMerged: summary.prsMerged,
       mergeRatePct: round1(summary.mergeRate * 100),
@@ -286,7 +281,6 @@ function aggregateDevelopers(data: DashboardData): DeveloperSnapshot[] {
       aiCodeSurvivalRatePct: round1(summary.aiCodeSurvivalRate * 100),
       qualityScore: Math.round(summary.qualityScore),
       ciFailureRatePct: round1(summary.ciFailureRate * 100),
-      bugbotCritical: summary.bugbotCriticalFindings,
       bugbotHigh: summary.bugbotHighFindings,
       bugbotMedium: summary.bugbotMediumFindings,
       bugbotLow: summary.bugbotLowFindings,
@@ -360,7 +354,7 @@ function round2(value: number): number {
 
 const METRIC_DEFINITIONS: Record<string, string> = {
   "Quality Score":
-    "0–100 configurable signal. base=100; minus per-severity Bugbot findings (20/10/3/1), minus 25×ciFailureRate, minus 5×reworkPrs, minus 8×securityScanFailures, minus min(10, reviewerCommentCount/4); plus min(9, 3×productionDeployments), plus 5 if mergeRate>0.75; clamped to [0,100]. Treat as a comparable signal, not absolute truth.",
+    "0–100 configurable signal. base=100; minus per-severity Bugbot findings (12 high / 3 medium / 1 low — Bugbot's public API has no `critical` tier), minus 25×ciFailureRate, minus 5×reworkPrs, minus 8×securityScanFailures, minus min(10, reviewerCommentCount/4); plus min(9, 3×productionDeployments), plus 5 if mergeRate>0.75; clamped to [0,100]. Treat as a comparable signal, not absolute truth.",
   "Merge Rate": "PRs merged / PRs opened in the window.",
   "Spend per Merged PR": "Cursor spend / PRs merged. Lower is better.",
   "AI Code Survival Rate":
@@ -369,16 +363,14 @@ const METRIC_DEFINITIONS: Record<string, string> = {
     "Sum of Cursor spend across developers in the Expensive Churn or Investigate buckets.",
   "Estimated Savings Opportunity":
     "0.30 × Cursor spend in the Expensive Churn bucket (deliberately conservative).",
-  "Context Usage":
-    "Average share of context window used per developer per week (Cursor signal).",
   "Premium Model Usage":
-    "Share of tokens / requests using premium models (Cursor Analytics).",
+    "Share of messages on premium models. Derived from /analytics/by-user/models (no direct premium-share field in the public API).",
 };
 
 const ROI_BUCKET_RULES: string[] = [
   "Order of evaluation matters — the first matching rule wins.",
-  "Expensive churn: spend ≥ $1,500 AND (avg qualityScore < 50 OR prsMerged < 13) AND (avg ciFailureRate > 0.30 OR high+critical Bugbot ≥ 50). Action: temporary premium model cap, plan mode, automated review.",
-  "Investigate: avg context ≥ 0.65 with prsMerged < 20, OR aiAssistedLines ≥ 6000 with avg survival < 0.45, OR ≥ 8 security scan failures. Action: review workflow, repo scope, rules, scanner feedback.",
+  "Expensive churn: spend ≥ $1,500 AND (avg qualityScore < 50 OR prsMerged < 13) AND (avg ciFailureRate > 0.30 OR bugbotHigh ≥ 40). Action: temporary premium model cap, plan mode, automated review.",
+  "Investigate: aiAssistedLines ≥ 6000 with avg survival < 0.45, OR ≥ 8 security scan failures. Action: review workflow, repo scope, rules, scanner feedback.",
   "AI power user producing value: spend ≥ $1,500 AND prsMerged ≥ 20 AND avg quality ≥ 75 AND productionDeployments ≥ 5. Action: keep enabled, scale workflow.",
   "Efficient productive user: spend < $1,500 AND avg quality ≥ 75 AND prsMerged ≥ 15. Action: share best practices.",
   "Low adoption / monitor: spend < $800 AND agentRuns < 300 AND prsMerged < 13. Action: onboarding + enablement.",

@@ -1,14 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { KpiCard } from "@/components/KpiCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Badge } from "@/components/ui/badge";
+import { SourceBadge } from "@/components/SourceBadge";
 import { TrendChart } from "@/components/TrendChart";
 import { COLORS, FALLBACK_TEAM_COLOR, TEAM_COLOR } from "@/lib/colors";
+import { sourceMap } from "@/lib/sourceMap";
 import {
   formatNumber,
   formatPercent,
@@ -71,7 +76,6 @@ export function PrsClient({ pullRequestMetrics, developerWeeklyMetrics }: PrsCli
       if (deployFilter !== "all" && pr.deploymentStatus !== deployFilter) return false;
       if (highRiskOnly) {
         const isHighRisk =
-          pr.bugbotCriticalFindings > 0 ||
           pr.bugbotHighFindings >= 2 ||
           pr.ciStatus === "failed" ||
           pr.securityScanStatus === "blocked" ||
@@ -230,7 +234,7 @@ export function PrsClient({ pullRequestMetrics, developerWeeklyMetrics }: PrsCli
         <KpiCard
           label="High-risk PRs"
           value={headline.highRisk.toString()}
-          helper="Critical findings, CI failure, security blocks, or rework"
+          helper="≥2 high Bugbot findings, CI failure, security blocks, or rework"
           tone="warning"
         />
       </section>
@@ -250,8 +254,7 @@ export function PrsClient({ pullRequestMetrics, developerWeeklyMetrics }: PrsCli
               xKey="weekStartLabel"
               valueKind="score"
               series={[
-                { dataKey: "critical", label: "Critical", color: COLORS.risk },
-                { dataKey: "high", label: "High", color: "#f59e0b" },
+                { dataKey: "high", label: "High", color: COLORS.risk },
                 { dataKey: "medium", label: "Medium", color: "#0ea5e9" },
                 { dataKey: "low", label: "Low", color: COLORS.muted },
               ]}
@@ -344,7 +347,7 @@ export function PrsClient({ pullRequestMetrics, developerWeeklyMetrics }: PrsCli
                   <th className="px-3 py-2 font-medium">Target branch</th>
                   <th className="px-3 py-2 font-medium text-right">AI lines</th>
                   <th className="px-3 py-2 font-medium text-right">AI share</th>
-                  <th className="px-3 py-2 font-medium text-right">Crit/High</th>
+                  <th className="px-3 py-2 font-medium text-right">High</th>
                   <th className="px-3 py-2 font-medium text-right">Med/Low</th>
                   <th className="px-3 py-2 font-medium">CI</th>
                   <th className="px-3 py-2 font-medium">Security</th>
@@ -395,7 +398,7 @@ export function PrsClient({ pullRequestMetrics, developerWeeklyMetrics }: PrsCli
                         {formatPercent(pr.aiSharePct, 0)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">
-                        {pr.bugbotCriticalFindings}/{pr.bugbotHighFindings}
+                        {pr.bugbotHighFindings}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">
                         {pr.bugbotMediumFindings}/{pr.bugbotLowFindings}
@@ -423,11 +426,85 @@ export function PrsClient({ pullRequestMetrics, developerWeeklyMetrics }: PrsCli
           </div>
         </CardContent>
       </Card>
+
+      <PrSourceEndpointsCard />
     </div>
   );
 }
 
 /* -- subcomponents ---------------------------------------------------- */
+
+/**
+ * "Where does each column on this page come from?" — shows the public API
+ * endpoint that produces each PR-level signal. Filtered to the metrics
+ * actually displayed on this page so reviewers don't have to leave for
+ * the Data Sources page.
+ */
+const PR_METRIC_NAMES = new Set([
+  "PR Status",
+  "PR Author / Reviewers / Comments",
+  "Commit SHA / Branch / Repo",
+  "CI Status",
+  "Security Scan Status",
+  "Deployment Status",
+  "AI-Assisted Committed Lines",
+  "Bugbot / Automated Review Findings",
+]);
+
+function PrSourceEndpointsCard() {
+  const rows = sourceMap.filter((row) => PR_METRIC_NAMES.has(row.metric));
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Where does this PR data come from?</CardTitle>
+        <CardDescription>
+          Each row links to the exact public API endpoint that would populate the corresponding
+          column above in production. Cursor endpoints are at{" "}
+          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">api.cursor.com</code>; Azure
+          DevOps endpoints are scoped under{" "}
+          <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+            dev.azure.com/{"{org}/{project}"}/_apis
+          </code>
+          .
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {rows.map((row) => (
+          <div key={row.metric} className="rounded-md border border-border bg-white p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-medium text-foreground">{row.metric}</div>
+              <SourceBadge source={row.ownerSystem} />
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">{row.collectionMethod}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(row.apiEndpoints ?? []).map((endpoint) => (
+                <a
+                  key={`${endpoint.method}-${endpoint.path}`}
+                  href={endpoint.docsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2 py-1 text-[11px] font-mono text-foreground transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-900"
+                  title={endpoint.label}
+                >
+                  <span className="font-semibold text-sky-700 group-hover:text-sky-900">
+                    {endpoint.method}
+                  </span>
+                  <span>{endpoint.path}</span>
+                  <ExternalLink className="h-3 w-3 opacity-60 group-hover:opacity-100" aria-hidden />
+                </a>
+              ))}
+              {(row.apiEndpoints ?? []).length === 0 ? (
+                <Badge variant="muted" className="text-[10px]">
+                  Customer SDLC · no single public endpoint
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
 
 function FilterLabel({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -551,7 +628,6 @@ function summarizeFiltered(prs: PullRequestMetric[]) {
   const ciFailures = prs.filter((p) => p.ciStatus === "failed").length;
   const highRisk = prs.filter(
     (p) =>
-      p.bugbotCriticalFindings > 0 ||
       p.bugbotHighFindings >= 2 ||
       p.ciStatus === "failed" ||
       p.securityScanStatus === "blocked" ||
@@ -586,10 +662,9 @@ function buildBugbotTrend(
   // be extended to filter weekly rows by repo if the rollup were more granular.)
   void filteredRepos;
 
-  const byWeek = new Map<string, { critical: number; high: number; medium: number; low: number }>();
+  const byWeek = new Map<string, { high: number; medium: number; low: number }>();
   for (const row of dataset) {
-    const entry = byWeek.get(row.weekStart) ?? { critical: 0, high: 0, medium: 0, low: 0 };
-    entry.critical += row.bugbotCriticalFindings;
+    const entry = byWeek.get(row.weekStart) ?? { high: 0, medium: 0, low: 0 };
     entry.high += row.bugbotHighFindings;
     entry.medium += row.bugbotMediumFindings;
     entry.low += row.bugbotLowFindings;

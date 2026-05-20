@@ -22,7 +22,7 @@ import type {
  *   - Incident linkage if available (joined separately on service/release/time)
  *
  * Real-world source systems:
- *   - Azure Pipelines Releases
+ *   - Azure Pipelines Releases (primary)
  *   - GitHub Actions environments
  *   - Harness
  *   - Spinnaker
@@ -45,6 +45,39 @@ import type {
  * Likely API/export mechanism:
  *   - REST API pulls per release pipeline / environment
  *   - Optional: webhook subscription for fresh deployment events
+ *
+ * Rollback detection — two complementary paths (pick one based on the
+ * customer's source of truth, or run both for defense in depth):
+ *
+ * (1) Azure DevOps Releases (technical signal):
+ *   Azure DevOps does NOT expose a dedicated `rollback` endpoint. The
+ *   classic Releases API surfaces rollbacks via the `reason` field on
+ *   each deployment record, with the `DeploymentReason` enum
+ *   (`none | manual | automated | scheduled | redeployTrigger`). To
+ *   detect a rollback, pull deployments from
+ *     GET https://vsrm.dev.azure.com/{org}/{project}/_apis/release/deployments?api-version=7.1
+ *   and treat any record with `reason === 'redeployTrigger'` (or
+ *   `attempt > 1` against the same `releaseEnvironment`) as a rollback.
+ *   To trigger a rollback programmatically, PATCH the prior release
+ *   environment via
+ *     PATCH https://vsrm.dev.azure.com/{org}/{project}/_apis/release/releases/{releaseId}/environments/{environmentId}?api-version=7.2-preview.7
+ *   or POST a new release whose artifact version points at the prior
+ *   build via
+ *     POST https://vsrm.dev.azure.com/{org}/{project}/_apis/release/releases?api-version=7.2-preview.8
+ *
+ * (2) ServiceNow Change Management (process signal):
+ *   ServiceNow has no dedicated rollback table — rollbacks are tracked
+ *   as `change_request` rows. Pull them from the Table API:
+ *     GET https://{instance}.service-now.com/api/now/table/change_request?sysparm_query=category=Rollback^ORcategory=Backout
+ *     GET https://{instance}.service-now.com/api/now/table/change_request/{sys_id}
+ *     POST https://{instance}.service-now.com/api/now/table/change_request   // when initiating a rollback
+ *   Useful fields: `type` (Standard | Normal | Emergency), `state`,
+ *   `category`, `cmdb_ci` (configuration item / service join key),
+ *   `parent` (link to the original change being rolled back),
+ *   `backout_plan`, `start_date`, `closed_at`. NB: direct PATCH on the
+ *   `state` field can return 200 without firing the change-state model
+ *   in some configurations — use the supported transition endpoints or
+ *   workflow API for state changes.
  *
  * Once implemented, raw responses should be passed through
  * `normalizeRelease` so PR records get a uniform `deploymentStatus` and

@@ -94,7 +94,7 @@ export const mockRecommendations: RecommendationCard[] = [
       "Cursor spend > $500 / week",
       "Quality Score < 30",
       "CI failure rate > 40%",
-      "Bugbot critical + high findings every week",
+      "High-severity Bugbot findings every week",
     ],
     recommendedAction:
       "Temporary premium model cap, required plan mode, route PRs through automated review.",
@@ -102,9 +102,9 @@ export const mockRecommendations: RecommendationCard[] = [
       "Reduce Spend at Risk while improving output quality and CI reliability.",
     sourceSignals: [
       "Cursor (spend, model usage)",
-      "Bugbot (findings)",
-      "CI/CD (failure rate)",
-      "Azure DevOps (merge rate)",
+      "Bugbot Analytics (high-severity findings)",
+      "Azure Pipelines (CI failure rate)",
+      "Azure DevOps Git (merge rate)",
     ],
   },
   {
@@ -131,17 +131,22 @@ export const mockRecommendations: RecommendationCard[] = [
     group: "Investigate",
     target: "Jordan Vale",
     team: "Developer Platform",
-    reason: "High context usage with lower-than-expected output.",
+    reason:
+      "Large AI-assisted line output is not landing in merged code (AI Code Survival Rate in the low 40s).",
     supportingMetrics: [
-      "Average context usage 75–82%",
-      "Merged PRs lower than peer average",
+      "AI-assisted lines ≥ 800 / week",
+      "AI Code Survival Rate ~40–43%",
+      "Merged PRs below peer average",
       "Multiple speculative PRs closed without merging",
     ],
     recommendedAction:
-      "Review rules, skills, context loading, prompt workflow, and repo scope.",
+      "Review prompt workflow, repo / scope patterns, rules, and PR-size guidance.",
     expectedOutcome:
-      "Identify context bloat or scoping problem; improve agent-run effectiveness.",
-    sourceSignals: ["Cursor (context usage, agent runs)", "Azure DevOps (PR throughput)"],
+      "Identify the workflow / scoping problem that is driving AI lines to be closed rather than merged.",
+    sourceSignals: [
+      "Cursor AI Code Tracking (committed AI lines)",
+      "Azure DevOps Git (PR throughput, closed vs merged)",
+    ],
   },
   {
     id: "investigate-riley",
@@ -156,6 +161,10 @@ export const mockRecommendations: RecommendationCard[] = [
     recommendedAction:
       "Add security-specific review checklist and a scanner feedback loop directly in PR review.",
     expectedOutcome: "Reduce repeat security findings; protect downstream release pipeline.",
-    sourceSignals: ["Cursor (AI lines)", "Security scanner (findings)", "Azure DevOps (PRs)"],
+    sourceSignals: [
+      "Cursor AI Code Tracking (AI lines)",
+      "Customer security scanner (findings)",
+      "Azure DevOps Git (PRs)",
+    ],
   },
 ];

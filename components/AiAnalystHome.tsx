@@ -104,6 +104,7 @@ export function AiAnalystHome({
           input={input}
           onInputChange={setInput}
           onSubmit={() => submit(input)}
+          onSubmitText={submit}
           isStreaming={isStreaming}
           inputRef={inputRef}
           suggestedPrompts={suggestedPrompts}
@@ -119,7 +120,14 @@ interface EmptyHeroProps {
   windowLabel: string;
   input: string;
   onInputChange: (v: string) => void;
+  /** Submit the current composer input — used by the textarea form. */
   onSubmit: () => void;
+  /**
+   * Submit an arbitrary text string directly, skipping composer state. Used
+   * by the suggested-prompt cards so a click immediately fires the request
+   * without waiting for a React state flush.
+   */
+  onSubmitText: (text: string) => void;
   isStreaming: boolean;
   inputRef: React.RefObject<HTMLTextAreaElement>;
   suggestedPrompts: SuggestedPrompt[];
@@ -134,6 +142,7 @@ function EmptyHero({
   input,
   onInputChange,
   onSubmit,
+  onSubmitText,
   isStreaming,
   inputRef,
   suggestedPrompts,
@@ -173,34 +182,20 @@ function EmptyHero({
         <HomeSuggestedPrompts
           prompts={suggestedPrompts}
           onPick={(prompt) => {
+            // Clicking a card should immediately fire the request. We call
+            // `onSubmitText` directly with the prompt instead of writing it
+            // into the textarea first — going through `onInputChange` would
+            // require a React re-render before `onSubmit` could see the new
+            // value, so the previous "set input then call onSubmit" flow
+            // silently submitted an empty string.
             onInputChange("");
-            // Submit the picked prompt directly; bypassing the local input
-            // state matches user expectation that clicking a card sends.
-            void onSubmitPrompt(prompt, onSubmit, onInputChange);
+            onSubmitText(prompt);
           }}
           disabled={isStreaming}
         />
       </div>
     </section>
   );
-}
-
-/**
- * Tiny helper that lets a suggested-prompt click bypass the local input
- * state. We set the input to the prompt and immediately fire submit —
- * the parent's `onSubmit` reads from the input value which has just been
- * updated. We use a microtask to ensure React has flushed the state.
- */
-async function onSubmitPrompt(
-  prompt: string,
-  onSubmit: () => void,
-  onInputChange: (v: string) => void,
-) {
-  onInputChange(prompt);
-  // Wait for the state flush before submitting so the composer carries the
-  // prompt text into the network request.
-  await Promise.resolve();
-  onSubmit();
 }
 
 interface ActiveConversationProps {

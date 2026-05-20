@@ -20,7 +20,7 @@ const GROUP_DESCRIPTION: Record<RecommendationCard["group"], string> = {
   Control:
     "High spend without converted output. Apply temporary controls (premium model caps, plan mode, automated review) while coaching.",
   Investigate:
-    "Mixed signals worth a closer look: context bloat, low AI code survival, repeated security findings.",
+    "Mixed signals worth a closer look: low AI code survival on large output, repeated security findings.",
 };
 
 const GROUP_TONE: Record<RecommendationCard["group"], "success" | "coach" | "destructive" | "warning"> = {

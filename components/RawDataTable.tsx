@@ -1,17 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
+
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface RawColumn<T> {
   key: string;
   label: string;
-  /** Optional cell renderer; otherwise the raw value is stringified. */
-  render?: (row: T) => string;
+  /**
+   * Optional cell renderer; otherwise the raw value is stringified.
+   * Returns `ReactNode` so source-lineage columns can render clickable
+   * chips while plain columns return strings.
+   */
+  render?: (row: T) => ReactNode;
   /** Whether to right-align (typically numeric). */
   align?: "left" | "right";
-  /** Optional CSV cell renderer that overrides the visible render. */
+  /**
+   * Optional CSV cell renderer that overrides the visible render. CSV
+   * export must always produce a string, even when the visible cell is
+   * rich content.
+   */
   csv?: (row: T) => string;
 }
 
@@ -59,8 +68,18 @@ export function RawDataTable<T>({
       .map((row) =>
         columns
           .map((col) => {
-            const value = col.csv ? col.csv(row) : col.render ? col.render(row) : String((row as Record<string, unknown>)[col.key] ?? "");
-            return quoteCsv(value);
+            // Prefer the explicit CSV serializer when supplied — visible
+            // renderers may return React nodes (e.g. clickable chips) that
+            // cannot be coerced to a CSV cell.
+            const raw =
+              col.csv
+                ? col.csv(row)
+                : col.render
+                  ? typeof col.render === "function"
+                    ? stringifyCell(col.render(row))
+                    : ""
+                  : String((row as Record<string, unknown>)[col.key] ?? "");
+            return quoteCsv(raw);
           })
           .join(","),
       )
@@ -104,19 +123,30 @@ export function RawDataTable<T>({
           <tbody className="divide-y divide-border">
             {visibleRows.map((row, idx) => (
               <tr key={(row as { id?: string }).id ?? idx} className="align-top">
-                {columns.map((col) => (
-                  <td
-                    key={col.key}
-                    className={cn(
-                      "whitespace-nowrap px-3 py-2 font-mono text-[11px] text-foreground/80",
-                      col.align === "right" && "text-right",
-                    )}
-                  >
-                    {col.render
-                      ? col.render(row)
-                      : String((row as Record<string, unknown>)[col.key] ?? "")}
-                  </td>
-                ))}
+                {columns.map((col) => {
+                  const rendered = col.render
+                    ? col.render(row)
+                    : String((row as Record<string, unknown>)[col.key] ?? "");
+                  // Rich-content cells (e.g. lineage chips) must be allowed
+                  // to wrap; plain-text cells stay on a single line so the
+                  // numeric grid stays readable.
+                  const isRichContent =
+                    rendered !== null &&
+                    typeof rendered !== "string" &&
+                    typeof rendered !== "number";
+                  return (
+                    <td
+                      key={col.key}
+                      className={cn(
+                        "px-3 py-2 font-mono text-[11px] text-foreground/80",
+                        !isRichContent && "whitespace-nowrap",
+                        col.align === "right" && "text-right",
+                      )}
+                    >
+                      {rendered}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
@@ -135,6 +165,19 @@ export function RawDataTable<T>({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Best-effort string coercion for cell renderers that return React nodes
+ * but lack a dedicated CSV serializer. Used by the export pipeline so a
+ * missing `csv` doesn't blow up CSV generation.
+ */
+function stringifyCell(value: ReactNode): string {
+  if (value == null || typeof value === "boolean") return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  // For JSX nodes (e.g. lineage chips), fall back to empty — callers that
+  // need a CSV value must provide an explicit `csv` serializer.
+  return "";
 }
 
 /** Escape a single CSV field. Wraps in quotes when needed. */

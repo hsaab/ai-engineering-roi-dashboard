@@ -33,8 +33,7 @@ export default async function RawDataPage() {
         <FormulaCard
           title="Quality Score"
           formula={`base = 100
-- 20 × critical Bugbot findings
-- 10 × high Bugbot findings
+- 12 × high Bugbot findings    // Bugbot's public API has no 'critical' tier
 -  3 × medium Bugbot findings
 -  1 × low Bugbot findings
 - 25 × CI failure rate
@@ -85,12 +84,11 @@ Estimated Savings Opp.    = 0.30 × spend in Expensive Churn bucket`}
           <ol className="list-decimal space-y-3 pl-5 text-sm text-foreground/90 leading-relaxed">
             <li>
               <strong>Expensive churn</strong>: spend ≥ $1,500 AND (avg qualityScore &lt; 50 OR
-              prsMerged &lt; 13) AND (avg ciFailureRate &gt; 0.30 OR high + critical Bugbot ≥ 50).
+              prsMerged &lt; 13) AND (avg ciFailureRate &gt; 0.30 OR high Bugbot findings ≥ 40).
             </li>
             <li>
-              <strong>Investigate</strong>: any of context bloat (avgContextUsage ≥ 0.65 with
-              prsMerged &lt; 20), AI volume not surviving (aiAssistedLines ≥ 6,000 with avg
-              survival &lt; 0.45), or repeated security scan failures (≥ 8).
+              <strong>Investigate</strong>: AI volume not surviving (aiAssistedLines ≥ 6,000 with
+              avg survival &lt; 0.45) OR repeated security scan failures (≥ 8).
             </li>
             <li>
               <strong>AI power user producing value</strong>: spend ≥ $1,500 AND prsMerged ≥ 20

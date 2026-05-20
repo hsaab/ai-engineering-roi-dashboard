@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { ExternalLink } from "lucide-react";
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BucketBadge } from "@/components/BucketBadge";
 import { TrendChart } from "@/components/TrendChart";
@@ -173,12 +175,38 @@ export function DeveloperDetailPanel({
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Source lineage summary
           </p>
+          <p className="mb-2 text-xs text-muted-foreground">
+            Each chip links to the API endpoint that produces this metric in production.
+          </p>
           <div className="flex flex-wrap gap-2">
-            {aggregateSourceRefs.map((ref) => (
-              <Badge key={`${ref.sourceSystem}-${ref.sourceField}`} variant="muted">
-                {ref.sourceSystem}: <span className="ml-1 font-mono">{ref.sourceField}</span>
-              </Badge>
-            ))}
+            {aggregateSourceRefs.map((ref) => {
+              const chipBody = (
+                <>
+                  <span className="font-medium">{ref.sourceSystem}</span>
+                  <span className="mx-1 text-muted-foreground">·</span>
+                  <span className="font-mono text-[11px]">{ref.sourceField}</span>
+                </>
+              );
+              if (ref.apiDocsUrl) {
+                return (
+                  <a
+                    key={`${ref.sourceSystem}-${ref.sourceField}`}
+                    href={ref.apiDocsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group inline-flex items-center gap-1 rounded-full border border-border bg-white px-2 py-0.5 text-[11px] text-foreground transition-colors hover:border-sky-400 hover:bg-sky-50 hover:text-sky-900"
+                  >
+                    {chipBody}
+                    <ExternalLink className="h-3 w-3 opacity-60 group-hover:opacity-100" aria-hidden />
+                  </a>
+                );
+              }
+              return (
+                <Badge key={`${ref.sourceSystem}-${ref.sourceField}`} variant="muted">
+                  {chipBody}
+                </Badge>
+              );
+            })}
           </div>
         </div>
       </CardContent>
@@ -203,14 +231,15 @@ function computeRecurringIssues(prs: PullRequestMetric[]): string[] {
     (p) => p.securityScanStatus === "warnings" || p.securityScanStatus === "blocked",
   ).length;
   const reworkPrs = prs.filter((p) => p.reworkRequired).length;
-  const criticalPrs = prs.filter((p) => p.bugbotCriticalFindings > 0).length;
+  const highSeverityPrs = prs.filter((p) => p.bugbotHighFindings >= 2).length;
   const closedNotMerged = prs.filter((p) => p.status === "closed").length;
   const largeAi = prs.filter((p) => p.aiAssistedLines >= 500).length;
 
   if (ciFailures >= 2) issues.push(`${ciFailures} PRs with CI failure`);
   if (securityFlags >= 2) issues.push(`${securityFlags} PRs with security scan warnings or blocks`);
   if (reworkPrs >= 2) issues.push(`${reworkPrs} PRs required substantive rework`);
-  if (criticalPrs >= 1) issues.push(`${criticalPrs} PRs had critical automated review findings`);
+  if (highSeverityPrs >= 1)
+    issues.push(`${highSeverityPrs} PRs with ≥2 high-severity Bugbot findings`);
   if (closedNotMerged >= 2) issues.push(`${closedNotMerged} large PRs closed without merging`);
   if (largeAi >= 3) issues.push(`${largeAi} PRs with ≥500 AI-assisted lines (consider smaller PRs)`);
   return issues;
@@ -231,7 +260,7 @@ function buildAutoNarrative(rows: DeveloperWeeklyMetric[]): string {
     return `Spend of ${formatUsd(totalSpend)} is producing only ${mergedPrs} merged PRs at quality score ${Math.round(avgQuality)}. Large AI-assisted PRs show elevated automated review findings and CI failure rate. Recommend temporary premium model cap, required plan mode, and automated PR review until the trend improves.`;
   }
   if (latest.roiBucket === "Investigate") {
-    return `Signals are mixed: context usage and AI volume are meaningful but only ${mergedPrs} PRs merged for ${formatUsd(totalSpend)} spend. Review rules, skills, repo scope, and prompt workflow to identify the root cause.`;
+    return `AI-assisted line output is high but ${formatPercent(survival, 0)} of that code is not landing in merged PRs. Only ${mergedPrs} PRs merged across ${formatUsd(totalSpend)} of spend — review prompt workflow, repo / scope patterns, and rules to identify the root cause.`;
   }
   if (latest.roiBucket === "Coach") {
     return `Usage is meaningful (${formatNumber(sum(rows.map((r) => r.agentRuns)))} agent runs across the window) but quality is inconsistent at average score ${Math.round(avgQuality)}. Coachable rather than restrict-worthy: smaller PRs, plan mode, and a review checklist will likely close the gap.`;
