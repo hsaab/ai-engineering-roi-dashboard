@@ -1,5 +1,4 @@
 import { AiAnalystHome } from "@/components/AiAnalystHome";
-import { getDashboardData } from "@/lib/data/getDashboardData";
 import type { SuggestedPrompt } from "@/components/chat/types";
 
 /**
@@ -8,22 +7,9 @@ import type { SuggestedPrompt } from "@/components/chat/types";
  * The user's first impression of the dashboard is a ChatGPT-style prompt.
  * Every other report (Executive Overview, Team Trends, Developer ROI, etc.)
  * lives in the sidebar.
- *
- * Why server-render?
- *   - We need the window label in the markup before the page paints.
- *   - The chat itself is interactive and is hosted by the client component
- *     `AiAnalystHome` — only that subtree opts into client rendering.
  */
-export default async function AiAnalystLandingPage() {
-  const data = await getDashboardData();
-  const summary = data.executiveSummary;
-
-  return (
-    <AiAnalystHome
-      suggestedPrompts={SUGGESTED_PROMPTS}
-      windowLabel={summary.windowLabel}
-    />
-  );
+export default function AiAnalystLandingPage() {
+  return <AiAnalystHome suggestedPrompts={SUGGESTED_PROMPTS} />;
 }
 
 /**

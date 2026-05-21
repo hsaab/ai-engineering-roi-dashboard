@@ -12,8 +12,6 @@ import type { ChatMessage, SuggestedPrompt } from "@/components/chat/types";
 interface AiAnalystHomeProps {
   /** Starter questions shown only in the empty/hero state. */
   suggestedPrompts: SuggestedPrompt[];
-  /** Window label to ground the hero — e.g. "Mar 4 — Apr 22, 2024". */
-  windowLabel: string;
 }
 
 const INTRO_MESSAGE: ChatMessage = {
@@ -36,10 +34,7 @@ const INTRO_MESSAGE: ChatMessage = {
  * conversation is started the streaming behaviour and error handling match
  * exactly.
  */
-export function AiAnalystHome({
-  suggestedPrompts,
-  windowLabel,
-}: AiAnalystHomeProps) {
+export function AiAnalystHome({ suggestedPrompts }: AiAnalystHomeProps) {
   const {
     messages,
     isStreaming,
@@ -89,7 +84,6 @@ export function AiAnalystHome({
         />
       ) : (
         <EmptyHero
-          windowLabel={windowLabel}
           input={input}
           onInputChange={setInput}
           onSubmit={() => submit(input)}
@@ -106,7 +100,6 @@ export function AiAnalystHome({
 /* -- subviews -------------------------------------------------------- */
 
 interface EmptyHeroProps {
-  windowLabel: string;
   input: string;
   onInputChange: (v: string) => void;
   /** Submit the current composer input — used by the textarea form. */
@@ -127,7 +120,6 @@ interface EmptyHeroProps {
  * brief greeting, the oversized composer, and starter prompts.
  */
 function EmptyHero({
-  windowLabel,
   input,
   onInputChange,
   onSubmit,
@@ -146,12 +138,6 @@ function EmptyHero({
           <h1 className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
             What do you want to know about your AI engineering ROI?
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Grounded in the {windowLabel.toLowerCase().replace("—", "to")} dashboard snapshot.{" "}
-            <Badge variant="muted" className="ml-1 align-middle">
-              Claude Sonnet 4.6
-            </Badge>
-          </p>
         </div>
       </div>
 
