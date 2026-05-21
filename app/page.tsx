@@ -1,20 +1,16 @@
 import { AiAnalystHome } from "@/components/AiAnalystHome";
 import { getDashboardData } from "@/lib/data/getDashboardData";
-import { formatPercent, formatUsd } from "@/lib/utils";
-import type { HomeKpiChip } from "@/components/chat/HomeKpiStrip";
 import type { SuggestedPrompt } from "@/components/chat/types";
 
 /**
  * Home page — AI Analyst landing.
  *
- * The user's first impression of the dashboard is a ChatGPT-style prompt
- * with three high-level numbers up top. Every other report (Executive
- * Overview, Team Trends, Developer ROI, etc.) lives in the sidebar.
+ * The user's first impression of the dashboard is a ChatGPT-style prompt.
+ * Every other report (Executive Overview, Team Trends, Developer ROI, etc.)
+ * lives in the sidebar.
  *
  * Why server-render?
- *   - We need the headline KPIs (spend, quality, spend-at-risk) to be in
- *     the markup before the page paints, so the user sees real numbers
- *     immediately rather than a loading flash.
+ *   - We need the window label in the markup before the page paints.
  *   - The chat itself is interactive and is hosted by the client component
  *     `AiAnalystHome` — only that subtree opts into client rendering.
  */
@@ -22,42 +18,8 @@ export default async function AiAnalystLandingPage() {
   const data = await getDashboardData();
   const summary = data.executiveSummary;
 
-  // Tiny, deliberately-chosen KPI strip. The user lands on a chat page —
-  // these chips give just enough numeric context to anchor the conversation
-  // without competing with the prompt.
-  const kpiChips: HomeKpiChip[] = [
-    {
-      label: "Total AI Spend",
-      value: formatUsd(summary.totalSpendUsd),
-      helper: "Window total",
-      tone: "neutral",
-    },
-    {
-      label: "Avg Quality Score",
-      value: Math.round(summary.averageQualityScore).toString(),
-      helper: "0–100, configurable",
-      tone: "positive",
-    },
-    {
-      label: "Spend at Risk",
-      value: formatUsd(summary.spendAtRiskUsd),
-      helper: `${formatPercent(
-        summary.spendAtRiskUsd / Math.max(summary.totalSpendUsd, 1),
-        0,
-      )} of spend`,
-      tone: "negative",
-    },
-    {
-      label: "Power Users",
-      value: summary.powerUserCount.toString(),
-      helper: "High spend, high quality",
-      tone: "info",
-    },
-  ];
-
   return (
     <AiAnalystHome
-      kpiChips={kpiChips}
       suggestedPrompts={SUGGESTED_PROMPTS}
       windowLabel={summary.windowLabel}
     />

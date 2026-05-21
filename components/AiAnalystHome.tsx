@@ -5,14 +5,11 @@ import { RotateCcw, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Message } from "@/components/chat/Message";
 import { HomeComposer } from "@/components/chat/HomeComposer";
-import { HomeKpiStrip, type HomeKpiChip } from "@/components/chat/HomeKpiStrip";
 import { HomeSuggestedPrompts } from "@/components/chat/HomeSuggestedPrompts";
 import { useAiChat } from "@/components/chat/useAiChat";
 import type { ChatMessage, SuggestedPrompt } from "@/components/chat/types";
 
 interface AiAnalystHomeProps {
-  /** High-level KPI chips rendered above the hero/conversation. */
-  kpiChips: HomeKpiChip[];
   /** Starter questions shown only in the empty/hero state. */
   suggestedPrompts: SuggestedPrompt[];
   /** Window label to ground the hero — e.g. "Mar 4 — Apr 22, 2024". */
@@ -30,19 +27,16 @@ const INTRO_MESSAGE: ChatMessage = {
  * AiAnalystHome — the ChatGPT-style landing page for the dashboard.
  *
  * Two visual phases:
- *   1. Empty state (hero): centered title, oversized composer, suggested
- *      prompt cards, and the KPI chip strip up top. Optimised for "I just
- *      arrived, what can I ask?".
+ *   1. Empty state (hero): centered title, oversized composer, and suggested
+ *      prompt cards. Optimised for "I just arrived, what can I ask?".
  *   2. Active state (conversation): message list takes the page, composer
- *      pins to the bottom of the conversation column. KPI strip stays
- *      visible above so the executive doesn't lose the headline numbers.
+ *      pins to the bottom of the conversation column.
  *
  * The chat engine is shared with the side panel (`useAiChat`), so once a
  * conversation is started the streaming behaviour and error handling match
  * exactly.
  */
 export function AiAnalystHome({
-  kpiChips,
   suggestedPrompts,
   windowLabel,
 }: AiAnalystHomeProps) {
@@ -82,11 +76,6 @@ export function AiAnalystHome({
 
   return (
     <div className="flex min-h-[calc(100vh-9rem)] flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <HomeKpiStrip chips={kpiChips} />
-        <p className="text-xs text-muted-foreground">{windowLabel}</p>
-      </header>
-
       {hasUserMessages ? (
         <ActiveConversation
           messages={messages}
